@@ -949,3 +949,10 @@ decides who may watch; the application asks only after its own permission check.
 
 The PlayReady key ID byte order (a little-endian GUID) is pinned by a vector Shaka wrote into its own
 PlayReady header; the seed derivation by a vector from an independent implementation.
+
+Checked in a browser on 2026-12-08, through Appwrite's licence routes, with Shaka Player in Chrome:
+Clear Key and Widevine (Google's test service, `widevine_test`) both play a `cbcs` CMAF and a `cenc`
+DASH package encrypted with a random key. So Google's service licenses a key supplied in
+`content_key_specs`, and `Widevine` never has to issue keys. The player took each licence URL from
+the manifest's `dashif:Laurl` as written. PlayReady (Edge on Windows) and FairPlay (Safari, once
+Apple's key server module is available) are not checked yet.
