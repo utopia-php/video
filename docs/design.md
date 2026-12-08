@@ -22,8 +22,11 @@ Boundaries — the library:
 
 - takes **local input paths** (plain strings, so remote/live sources can slot in later — §11),
   writes **local output artifacts**, returns **structured results**;
-- does not touch cloud storage, databases, HTTP, auth, queues, DRM, or live streaming
+- does not touch cloud storage, databases, HTTP, auth, queues, or live streaming
   (live is deliberately out of v2, but the API reserves clean seams for adding it later — see §11);
+- encrypts packages and turns licence requests into licences (§12), but never decides who may
+  watch: a DRM provider reaches its licence server through a `Transport` the application can
+  replace, and is only asked once the application has said yes;
 - depends on [`utopia-php/console`](https://github.com/utopia-php/console) for status lines, behind a
   `Reporter` seam so a caller that does not own stdout can redirect or silence them; backends are
   external binaries.
@@ -456,12 +459,12 @@ probe-derived state. Exceptions root in `\Exception` properly.
 `Adapter\FFmpeg` is the default for both facades and the only backend that does real work; `Mock`
 exists so a consumer's pipeline can be tested with no tools installed.
 
-**Deferred to a later release:** `Adapter\Shaka` (`packager` binary, `Packager` only). It is
-deferred rather than designed out — the staged route it needs is implemented, documented (§1) and
-unit-tested against a pure fake, so graduating it is one new class plus a factory arm. Its real
-payoff is DRM, which is out of scope here. Its known limits, for whoever writes it: cannot encode,
-no progress beyond start/end, `SegmentTemplate`/`SegmentBase` MPDs only (no `SegmentList`), and
-fMP4-only for dual output.
+**`Adapter\Shaka`** (`packager` binary, `Packager` and `Protector`) arrived with encryption (§12),
+which is its reason to exist: it is the only backend that writes `cbcs`. It takes the staged route
+(§1): ffmpeg encodes each rung, Shaka packages the files. Its limits: cannot encode, no progress of
+its own (segments are found on a timer instead, through `Process::run()`'s tick), DASH and CMAF
+only (HLS segments are MPEG-TS), and `SegmentTemplate` manifests, which `Parser\Mpd` reads back like
+ffmpeg's. It is pinned in the image at **v3.9.3**, the official static builds, by checksum.
 
 ## 4. CMAF strategy
 
@@ -817,10 +820,11 @@ All former open questions, resolved with the maintainer (2026-07-26):
    *protocol* handler, none of which we use). So the ceiling is upstream, not ours; revisit on 9.0.2.
    The cost of moving lines is never the version string — it is re-verifying §4, because the CMAF
    strategy is built on observed muxer gaps that a new release could quietly close.
-8. **`Adapter\Shaka`**: deferred to a later release rather than shipped as a stub — an untested
-   adapter for an absent binary is a liability, and DRM (the reason Shaka exists here) is out of
-   scope. What ships instead is the *seam*: the staged route, exercised by a pure-packager fake, so
-   graduating Shaka is one new class plus a factory arm and no facade change (§1, §3).
+8. **`Adapter\Shaka`**: deferred at first rather than shipped as a stub, because an untested adapter
+   for an absent binary is a liability. It arrived with DRM (§12), as the planned new class plus a
+   factory arm. The facade changed in two places: the staged route now forwards `SEGMENT` (before,
+   only `LOG` reached the packager, so a listener shipping segments heard nothing) and it checks the
+   codec against the output before encoding.
 9. **Batch stills**: `grab()` stays one-frame-per-call; a `Thumb::count(n)` single-pass mode is
    added only if looping proves a hot path.
 10. **Display level** (2026-07-31): one `LEVEL` constant per backend, defaulting to `ERROR`,
@@ -901,3 +905,47 @@ Live is deliberately out of v2 — but nothing in the design blocks adding it. T
 
 The one rule that keeps this live-safe: **no adapter may assume an input is a seekable local file**,
 except the inherently-VOD verbs (`probe`, `tile`, `grab`).
+
+## 12. Encryption and DRM
+
+Two halves that meet only at the key.
+
+**Encrypting** is a packaging option: `Output::protect(Protection)` on a DASH or CMAF output. A
+`Protection` is a scheme (`cenc` or `cbcs`), a `Key` (ID, value, and the IV `cbcs` needs), and the
+systems to signal. Only `Adapter\Shaka` encrypts; ffmpeg's muxers write `cenc` at most and `cbcs`
+never, so encryption is left to the backend that does both rather than half-supported.
+
+- One key per package, shared by every track. Per-track keys are a later, additive option.
+- `cenc` takes no IV from the caller: Shaka draws one per sample. A caller-supplied IV shared by
+  several tracks under one key would repeat the AES-CTR keystream. `cbcs` takes the key's IV, because
+  FairPlay delivers it with the key.
+- No clear lead (`--clear_lead 0`): the opening seconds are as protected as the rest.
+- Every system the scheme can play is signalled by default. The signalling is public, and adding a
+  system later means packaging again.
+- The key reaches Shaka through `--flagfile`, a file created `0600` beside the output with a dotted
+  name the `Watcher` skips, removed in a `finally`. The command line never carries it, and
+  `Process` masks `--keys`, `--key` and `--iv` in any reported command regardless.
+- **Fail closed, twice.** The facade refuses a protected output unless the packager implements the
+  `Adapter\Protector` marker, before anything is encoded. Then it reads what the packager *says* it
+  wrote (`Parser\Mpd` reads `ContentProtection` back into `Package::scheme()`, `pssh()` and each
+  `Variant::$kid`) and throws unless every track is encrypted with the given key and scheme.
+
+Verified against the real binary (`tests/Video/E2E/ShakaTest.php`): the init segments carry
+`encv`/`enca` sample entries, `schm`, `tenc` and PSSH boxes; the first media segment carries `senc`;
+`ffmpeg -decryption_key` decodes both schemes to frames identical to the clear package's; a wrong key
+does not. ffmpeg exits 0 with a wrong key, so the comparison is of frame hashes, not exit codes.
+
+**Licensing** is a `DRM` provider: `license(system, challenge, Protection, ?Policy)` returns what the
+device's DRM module expects, from the request it wrote. The provider never sees the media and never
+decides who may watch; the application asks only after its own permission check.
+
+| Provider | How it answers |
+| --- | --- |
+| `Widevine` | Wraps the request, the key and an optional policy in a message signed with the account's AES-256 key (SHA-1 of the message, AES-CBC), posts it to `{endpoint}/cenc/getlicense/{signer}`, unwraps the licence |
+| `PlayReady` | Forwards the SOAP request to a URL template (`{kid}`, `{kid:base64}`, `{key:base64}`, `{key:hex}`, `{type}`). With a key seed it issues keys by Microsoft's derivation, so the key never travels |
+| `FairPlay` | Holds the certificate, private key and application secret; serves the certificate; refuses licences until Apple's key server module is available |
+| `ClearKey` | Answers W3C Clear Key JSON with the key in the open. Development and tests only |
+| `Multi` | One provider per system, at most one issuer (every system has to license the same key) |
+
+The PlayReady key ID byte order (a little-endian GUID) is pinned by a vector Shaka wrote into its own
+PlayReady header; the seed derivation by a vector from an independent implementation.
