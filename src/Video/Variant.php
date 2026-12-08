@@ -11,6 +11,8 @@ final class Variant
 {
     /**
      * @param  list<Segment>  $segments
+     * @param  string|null  $kid  ID of the key this variant is encrypted with, as 32
+     *                            hex characters; null when it is in the clear.
      */
     public function __construct(
         public readonly string $id,
@@ -28,6 +30,7 @@ final class Variant
         public readonly float $target = 0.0,
         public readonly array $segments = [],
         public readonly ?string $playlist = null,
+        public readonly ?string $kid = null,
     ) {
     }
 
