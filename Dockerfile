@@ -3,6 +3,33 @@ ARG FFMPEG_VERSION=8.1.2
 ARG PHP_VERSION=8.2
 # renovate: datasource=github-tags depName=swoole/swoole-src
 ARG SWOOLE_VERSION=v6.3.0
+# Appwrite's image pins the same version and sums, so both test against one binary.
+# A version bump has to bring the sums of that release's two assets with it: the
+# build refuses a binary whose sum or reported version does not match.
+# renovate: datasource=github-releases depName=shaka-project/shaka-packager
+ARG SHAKA_VERSION=v3.9.3
+ARG SHAKA_SHA256_AMD64=7a3cf35ad146fd7810b4ededab363c8a3e6121d1b2c8391f53863126186f9ee6
+ARG SHAKA_SHA256_ARM64=d3a50cecc139b54435be1bbbfba5c0ea822d9e1e7edc3531f7821fba65ceebb0
+
+# The official release binaries, which are static (musl) and run on Alpine as they
+# are. Only Adapter\Shaka needs it; everything else is ffmpeg.
+FROM php:${PHP_VERSION}-cli-alpine AS shaka
+
+ARG SHAKA_VERSION
+ARG SHAKA_SHA256_AMD64
+ARG SHAKA_SHA256_ARM64
+ARG TARGETARCH
+
+RUN case "${TARGETARCH}" in \
+        amd64) asset=packager-linux-x64; sum="${SHAKA_SHA256_AMD64}" ;; \
+        arm64) asset=packager-linux-arm64; sum="${SHAKA_SHA256_ARM64}" ;; \
+        *) echo "No Shaka Packager build for ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -fsSL -o /usr/local/bin/packager \
+        "https://github.com/shaka-project/shaka-packager/releases/download/${SHAKA_VERSION}/${asset}" \
+    && echo "${sum}  /usr/local/bin/packager" | sha256sum -c - \
+    && chmod +x /usr/local/bin/packager \
+    && packager --version | grep -q "version ${SHAKA_VERSION}-"
 
 FROM php:${PHP_VERSION}-cli-alpine AS ffmpeg
 
@@ -83,6 +110,8 @@ RUN apk add --no-cache \
 
 COPY --from=ffmpeg /opt/ffmpeg/bin/ffmpeg /opt/ffmpeg/bin/ffprobe /usr/local/bin/
 
+COPY --from=shaka /usr/local/bin/packager /usr/local/bin/packager
+
 COPY --from=swoole /ext/swoole.so /ext/swoole.so
 
 RUN cp /ext/swoole.so "$(php-config --extension-dir)/" \
@@ -106,8 +135,9 @@ COPY ./phpstan.neon /usr/src/code/phpstan.neon
 COPY ./pint.json /usr/src/code/pint.json
 
 # Asserted rather than printed: without this the coroutine suite would go back to
-# skipping itself, and a skipped test is quiet about being absent.
-RUN ffmpeg -version && ffprobe -version \
+# skipping itself, and a skipped test is quiet about being absent. The Shaka suite
+# skips itself the same way when packager is missing.
+RUN ffmpeg -version && ffprobe -version && packager --version \
     && php --ri swoole > /dev/null \
     && php -r 'exit(extension_loaded("swoole") ? 0 : 1);'
 

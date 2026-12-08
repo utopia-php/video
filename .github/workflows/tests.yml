@@ -27,12 +27,12 @@ jobs:
           docker compose build
           docker compose up -d
 
-      # The container is ready when PHP and both binaries answer, which is a
+      # The container is ready when PHP and every binary answer, which is a
       # question worth asking rather than a wait worth guessing at.
       - name: Wait for the container
         run: |
           for attempt in $(seq 1 30); do
-            if docker compose exec -T tests sh -c 'php -v && ffmpeg -version && ffprobe -version' >/dev/null 2>&1; then
+            if docker compose exec -T tests sh -c 'php -v && ffmpeg -version && ffprobe -version && packager --version' >/dev/null 2>&1; then
               echo "ready after ${attempt}s"
               exit 0
             fi

@@ -36,6 +36,11 @@
       "description": "The IDE helper describes the extension the tests run against, so the two move together.",
       "matchPackageNames": ["swoole/swoole-src", "swoole/ide-helper"],
       "groupName": "swoole"
+    },
+    {
+      "description": "Shaka Packager is pinned together with the sums of its two release binaries, and Appwrite's image pins the same values. A bump has to bring both sums, so it is never merged on its own.",
+      "matchPackageNames": ["shaka-project/shaka-packager"],
+      "automerge": false
     }
   ]
 }
