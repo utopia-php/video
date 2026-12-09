@@ -943,7 +943,7 @@ decides who may watch; the application asks only after its own permission check.
 | --- | --- |
 | `Widevine` | Wraps the request, the key and an optional policy in a message signed with the account's AES-256 key (SHA-1 of the message, AES-CBC), posts it to `{endpoint}/cenc/getlicense/{signer}`, unwraps the licence |
 | `PlayReady` | Forwards the SOAP request to a URL template (`{kid}`, `{kid:base64}`, `{key:base64}`, `{key:hex}`, `{type}`). With a key seed it issues keys by Microsoft's derivation, so the key never travels |
-| `FairPlay` | Holds the certificate, private key and application secret; serves the certificate; refuses licences until Apple's key server module is available |
+| `FairPlay` | Serves the certificate, and posts the device's request (SPC), the key, its IV and the licence duration as JSON to the account holder's key server, signed with HMAC-SHA256 under a secret shared with it; the server answers with the licence (CKC). Apple runs no licence service, and the credentials that open a request stay in that key server, which Apple's terms keep out of a published library |
 | `ClearKey` | Answers W3C Clear Key JSON with the key in the open. Development and tests only |
 | `Multi` | One provider per system, at most one issuer (every system has to license the same key) |
 
@@ -954,5 +954,5 @@ Checked in a browser on 2026-12-08, through Appwrite's licence routes, with Shak
 Clear Key and Widevine (Google's test service, `widevine_test`) both play a `cbcs` CMAF and a `cenc`
 DASH package encrypted with a random key. So Google's service licenses a key supplied in
 `content_key_specs`, and `Widevine` never has to issue keys. The player took each licence URL from
-the manifest's `dashif:Laurl` as written. PlayReady (Edge on Windows) and FairPlay (Safari, once
-Apple's key server module is available) are not checked yet.
+the manifest's `dashif:Laurl` as written. PlayReady (Edge on Windows) and FairPlay (Safari, with an
+account holder's key server) are not checked yet.

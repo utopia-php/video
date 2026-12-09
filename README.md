@@ -267,12 +267,27 @@ $licence = $drm->license(Protection::WIDEVINE, $challengeFromThePlayer, $protect
 | --------------- | ---------- | ---------------------------------------------------------------------------- |
 | `DRM\Widevine`  | Widevine   | Google's licence service, with the request signed by the account             |
 | `DRM\PlayReady` | PlayReady  | Forwards the device's SOAP request; the endpoint is a URL template           |
-| `DRM\FairPlay`  | FairPlay   | Serves the certificate; licences need Apple's key server module (not yet)    |
+| `DRM\FairPlay`  | FairPlay   | Serves the certificate; asks the account holder's own key server, signed     |
 | `DRM\ClearKey`  | Clear Key  | No server at all: for development and tests                                  |
 | `DRM\Multi`     | its parts' | One provider per system, and at most one that issues keys                    |
 
 A provider that can only license keys it made says so with `issues()`; ask it for the key with
 `key()` before encrypting. `PlayReady` does when given a key seed, so the key never travels.
+
+Apple runs no FairPlay licence service: the account holder runs the key server (Apple's KSM) with
+the credentials Apple issued them, and those never reach this library. `DRM\FairPlay` takes the
+public certificate, the key server's URL and a secret shared with it, and for each licence posts:
+
+```http
+POST {endpoint}
+Content-Type: application/json
+X-Signature: {hex HMAC-SHA256 of the body, keyed with the shared secret}
+
+{"spc": "<the device's request, base64>", "keyId": "<hex>", "key": "<hex>", "iv": "<hex>", "duration": 0}
+```
+
+The key server checks the signature, builds the licence (CKC) for that key and IV, and answers 200
+with it as it is. `duration` is the licence's lifetime in seconds, 0 for no limit.
 
 Providers reach their servers through a `Transport`. `Transport\Curl` (https only, no redirects, a
 bounded answer) is used unless you hand in your own with `setTransport()`.
