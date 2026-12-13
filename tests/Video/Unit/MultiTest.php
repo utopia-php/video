@@ -13,13 +13,10 @@ use Utopia\Video\DRM\PlayReady;
 use Utopia\Video\DRM\Widevine;
 use Utopia\Video\Exception\Input;
 use Utopia\Video\Exception\Unsupported;
-use Utopia\Video\Policy;
 use Utopia\Video\Protection;
 
 class MultiTest extends Providers
 {
-    private const SEED = 'XVBovsmzhP9gRIZxWfFta3VVRPzVEWmJsazEJ46I';
-
     protected function provider(): DRM
     {
         return new Multi(
@@ -51,51 +48,6 @@ class MultiTest extends Providers
         $this->expectExceptionMessage('playready is served by both');
 
         new Multi(new PlayReady('https://a.example.test/'), new PlayReady('https://b.example.test/'));
-    }
-
-    public function testRefusesTwoProvidersThatIssueKeys(): void
-    {
-        // A vendor that only licenses keys it made itself.
-        $issuer = new class () extends DRM {
-            public function getName(): string
-            {
-                return 'vendor';
-            }
-
-            public function systems(): array
-            {
-                return [Protection::WIDEVINE];
-            }
-
-            public function issues(): bool
-            {
-                return true;
-            }
-
-            public function license(string $system, string $challenge, Protection $protection, ?Policy $policy = null): string
-            {
-                return '';
-            }
-        };
-
-        $this->expectException(Input::class);
-        $this->expectExceptionMessage('Only one provider may issue keys');
-
-        new Multi(new PlayReady('https://a.example.test/', self::SEED), $issuer);
-    }
-
-    public function testTakesItsKeysFromTheOneProviderThatIssuesThem(): void
-    {
-        $multi = new Multi(
-            new Widevine('widevine_test', \str_repeat('1a', 32), \str_repeat('d5', 16)),
-            new PlayReady('https://playready.example.test/', self::SEED),
-        );
-
-        $key = $multi->key('content', Protection::CBCS);
-
-        $this->assertTrue($multi->issues());
-        $this->assertSame(PlayReady::derive((string) \base64_decode(self::SEED, true), $key->id), $key->value());
-        $this->assertNotNull($key->iv);
     }
 
     public function testServesTheCertificateOfItsFairPlayProvider(): void

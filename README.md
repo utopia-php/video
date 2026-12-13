@@ -249,15 +249,15 @@ $package->system(Protection::PLAYREADY);    // its PSSH box and header, for a ma
 
 ### DRM providers
 
-A `DRM` turns one device's licence request into a licence. The application keeps the key, decides
-who may watch, and only then asks the provider:
+A `DRM` turns one device's licence request into a licence. The application makes and keeps the key,
+decides who may watch, and only then asks the provider:
 
 ```php
 use Utopia\Video\DRM;
 
 $drm = new DRM\Multi(
     new DRM\Widevine('widevine_test', $signingKey, $signingIv, 'https://license.uat.widevine.com'),
-    new DRM\PlayReady('https://licence.example.com/rightsmanager.asmx', seed: $keySeed),
+    new DRM\PlayReady('https://licence.example.com/rightsmanager.asmx?kid={kid}&key={key:base64}'),
 );
 
 $licence = $drm->license(Protection::WIDEVINE, $challengeFromThePlayer, $protection);
@@ -269,10 +269,11 @@ $licence = $drm->license(Protection::WIDEVINE, $challengeFromThePlayer, $protect
 | `DRM\PlayReady` | PlayReady  | Forwards the device's SOAP request; the endpoint is a URL template           |
 | `DRM\FairPlay`  | FairPlay   | Serves the certificate; asks the account holder's own key server, signed     |
 | `DRM\ClearKey`  | Clear Key  | No server at all: for development and tests                                  |
-| `DRM\Multi`     | its parts' | One provider per system, and at most one that issues keys                    |
+| `DRM\Multi`     | its parts' | One provider per system                                                      |
 
-A provider that can only license keys it made says so with `issues()`; ask it for the key with
-`key()` before encrypting. `PlayReady` does when given a key seed, so the key never travels.
+Every provider licenses the key it is handed, so one encrypted copy plays through all of them, a
+provider added after packaging included. Make the key with `Key::random()`. `PlayReady` hands it to
+its licence server through the endpoint's `{key:base64}` or `{key:hex}` placeholder.
 
 Apple runs no FairPlay licence service: the account holder runs the key server (Apple's KSM) with
 the credentials Apple issued them, and those never reach this library. `DRM\FairPlay` takes the

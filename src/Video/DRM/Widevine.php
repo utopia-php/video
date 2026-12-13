@@ -24,8 +24,7 @@ use Utopia\Video\Protection;
  * https://license.uat.widevine.com, with a signing key and IV Google publishes
  * for it. That service licenses a key the caller supplies in
  * `content_key_specs`: checked on 2026-12-08 by playing a cbcs CMAF and a cenc
- * DASH package, encrypted with a random key, in Chrome. So the application
- * keeps making the keys, and this provider never issues them.
+ * DASH package, encrypted with a random key, in Chrome.
  */
 final class Widevine extends DRM
 {

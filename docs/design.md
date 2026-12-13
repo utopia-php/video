@@ -942,17 +942,22 @@ decides who may watch; the application asks only after its own permission check.
 | Provider | How it answers |
 | --- | --- |
 | `Widevine` | Wraps the request, the key and an optional policy in a message signed with the account's AES-256 key (SHA-1 of the message, AES-CBC), posts it to `{endpoint}/cenc/getlicense/{signer}`, unwraps the licence |
-| `PlayReady` | Forwards the SOAP request to a URL template (`{kid}`, `{kid:base64}`, `{key:base64}`, `{key:hex}`, `{type}`). With a key seed it issues keys by Microsoft's derivation, so the key never travels |
+| `PlayReady` | Forwards the SOAP request to a URL template (`{kid}`, `{kid:base64}`, `{key:base64}`, `{key:hex}`, `{type}`), whose key placeholders hand the key to the licence server |
 | `FairPlay` | Serves the certificate, and posts the device's request (SPC), the key, its IV and the licence duration as JSON to the account holder's key server, signed with HMAC-SHA256 under a secret shared with it; the server answers with the licence (CKC). Apple runs no licence service, and the credentials that open a request stay in that key server, which Apple's terms keep out of a published library |
 | `ClearKey` | Answers W3C Clear Key JSON with the key in the open. Development and tests only |
-| `Multi` | One provider per system, at most one issuer (every system has to license the same key) |
+| `Multi` | One provider per system |
+
+No provider makes keys. Each licenses the key the application hands it, so one encrypted copy plays
+through every provider, including one added after the content was packaged. PlayReady's key seed,
+where the licence server derives every key from its ID, is left out for that reason: such a server
+cannot license a key made anywhere else.
 
 The PlayReady key ID byte order (a little-endian GUID) is pinned by a vector Shaka wrote into its own
-PlayReady header; the seed derivation by a vector from an independent implementation.
+PlayReady header.
 
 Checked in a browser on 2026-12-08, through Appwrite's licence routes, with Shaka Player in Chrome:
 Clear Key and Widevine (Google's test service, `widevine_test`) both play a `cbcs` CMAF and a `cenc`
 DASH package encrypted with a random key. So Google's service licenses a key supplied in
-`content_key_specs`, and `Widevine` never has to issue keys. The player took each licence URL from
+`content_key_specs`. The player took each licence URL from
 the manifest's `dashif:Laurl` as written. PlayReady (Edge on Windows) and FairPlay (Safari, with an
 account holder's key server) are not checked yet.

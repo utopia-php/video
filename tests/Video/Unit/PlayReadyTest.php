@@ -14,9 +14,6 @@ use Utopia\Video\Protection;
 
 class PlayReadyTest extends Providers
 {
-    /** Microsoft's published test key seed. */
-    private const SEED = 'XVBovsmzhP9gRIZxWfFta3VVRPzVEWmJsazEJ46I';
-
     private const KID = '9f3c1a0e5b7d4c2a8e6f0d1b2a3c4d5e';
 
     private const VALUE = '6b2f8e4c1a9d7e3f5b0c2d4e6f8a1b3c';
@@ -33,18 +30,6 @@ class PlayReadyTest extends Providers
     public function testWritesKeyIdsInPlayReadyByteOrder(): void
     {
         $this->assertSame('Dho8n31bKkyObw0bKjxNXg==', \base64_encode(PlayReady::guid((string) \hex2bin(self::KID))));
-    }
-
-    /**
-     * The vector was computed with a separate Python implementation of the
-     * published algorithm, not with this code.
-     */
-    public function testDerivesTheKeyTheSeedPromises(): void
-    {
-        $this->assertSame(
-            'f6f6d3613fd602121c550b6cd0c8207e',
-            PlayReady::derive((string) \base64_decode(self::SEED, true), self::KID),
-        );
     }
 
     public function testForwardsTheRequestAsItIs(): void
@@ -79,49 +64,23 @@ class PlayReadyTest extends Providers
         );
     }
 
-    public function testWithASeedIssuesKeysItCanDerive(): void
-    {
-        $provider = new PlayReady('https://playready.example.test/', self::SEED);
-        $key = $provider->key('content', Protection::CENC);
-
-        $this->assertTrue($provider->issues());
-        $this->assertSame(PlayReady::derive((string) \base64_decode(self::SEED, true), $key->id), $key->value());
-    }
-
-    public function testWithoutASeedIssuesNothing(): void
-    {
-        $this->assertFalse($this->provider()->issues());
-    }
-
-    public function testWithASeedRefusesAKeyMadeElsewhere(): void
-    {
-        $provider = new PlayReady('https://playready.example.test/', self::SEED);
-        $provider->setTransport(new FakeTransport('ok'));
-
-        $this->expectException(Input::class);
-
-        $provider->license(Protection::PLAYREADY, '<challenge/>', $this->protection(key: new Key(self::KID, self::VALUE)));
-    }
-
     /**
-     * @return array<string, array{string, ?string}>
+     * @return array<string, array{string}>
      */
     public static function unusable(): array
     {
         return [
-            'not a URL' => ['rightsmanager.asmx', null],
-            'another scheme' => ['ftp://playready.example.test/', null],
-            'an unknown placeholder' => ['https://playready.example.test/?k={secret}', null],
-            'a seed that is too short' => ['https://playready.example.test/', \base64_encode('short')],
-            'a seed that is not base64' => ['https://playready.example.test/', '***'],
+            'not a URL' => ['rightsmanager.asmx'],
+            'another scheme' => ['ftp://playready.example.test/'],
+            'an unknown placeholder' => ['https://playready.example.test/?k={secret}'],
         ];
     }
 
     #[DataProvider('unusable')]
-    public function testRefusesAnUnusableConfiguration(string $endpoint, ?string $seed): void
+    public function testRefusesAnUnusableEndpoint(string $endpoint): void
     {
         $this->expectException(Input::class);
 
-        new PlayReady($endpoint, $seed);
+        new PlayReady($endpoint);
     }
 }

@@ -7,7 +7,6 @@ namespace Utopia\Video\DRM;
 use Utopia\Video\DRM;
 use Utopia\Video\Exception\Input;
 use Utopia\Video\Exception\Unsupported;
-use Utopia\Video\Key;
 use Utopia\Video\Policy;
 use Utopia\Video\Protection;
 use Utopia\Video\Transport;
@@ -15,17 +14,13 @@ use Utopia\Video\Transport;
 /**
  * Several providers acting as one, each licensing its own systems.
  *
- * Two rules keep a combination coherent. A system is served by one provider,
- * so a request never has two possible answers. And at most one provider
- * issues keys, because every system has to license the same key for one
- * encrypted copy, and two issuers would each want their own.
+ * A system is served by one provider, so a request never has two possible
+ * answers.
  */
 final class Multi extends DRM
 {
     /** @var array<string, DRM> */
     private array $systems = [];
-
-    private ?DRM $issuer = null;
 
     /** @var list<DRM> */
     private readonly array $providers;
@@ -49,17 +44,6 @@ final class Multi extends DRM
 
                 $this->systems[$system] = $provider;
             }
-
-            if ($provider->issues()) {
-                if ($this->issuer !== null) {
-                    throw new Input(
-                        'Only one provider may issue keys, and both '.$this->issuer->getName().' and '
-                        .$provider->getName().' do: every system has to license the same key',
-                    );
-                }
-
-                $this->issuer = $provider;
-            }
         }
 
         $this->providers = \array_values($providers);
@@ -73,16 +57,6 @@ final class Multi extends DRM
     public function systems(): array
     {
         return \array_keys($this->systems);
-    }
-
-    public function issues(): bool
-    {
-        return $this->issuer !== null;
-    }
-
-    public function key(string $content, string $scheme): Key
-    {
-        return $this->issuer?->key($content, $scheme) ?? parent::key($content, $scheme);
     }
 
     public function license(string $system, string $challenge, Protection $protection, ?Policy $policy = null): string

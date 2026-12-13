@@ -60,34 +60,4 @@ abstract class Providers extends TestCase
 
         $provider->license($system, 'request', $this->protection());
     }
-
-    public function testHandsOutAKeyThatFitsEachScheme(): void
-    {
-        $provider = $this->provider();
-
-        foreach (Protection::SCHEMES as $scheme) {
-            $key = $provider->key('content', $scheme);
-
-            $this->assertSame(32, \strlen($key->id));
-            $this->assertSame(32, \strlen($key->value()));
-
-            if ($scheme === Protection::CBCS) {
-                $this->assertNotNull($key->iv, 'cbcs needs an IV');
-            }
-
-            // Whatever a provider hands out has to be usable as it is.
-            $this->assertSame($scheme, (new Protection($scheme, $key))->scheme);
-        }
-    }
-
-    public function testNeverHandsOutTheSameKeyTwice(): void
-    {
-        $provider = $this->provider();
-
-        $first = $provider->key('content', Protection::CENC);
-        $second = $provider->key('content', Protection::CENC);
-
-        $this->assertNotSame($first->id, $second->id);
-        $this->assertNotSame($first->value(), $second->value());
-    }
 }
