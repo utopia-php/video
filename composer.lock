@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7ee3c3a35f5a0fd1c0f39a71a8c3d624",
+    "content-hash": "48933500dbe3937c388967119b4468ab",
     "packages": [
         {
             "name": "utopia-php/console",
@@ -1970,16 +1970,16 @@
         },
         {
             "name": "swoole/ide-helper",
-            "version": "6.2.5",
+            "version": "6.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/swoole/ide-helper.git",
-                "reference": "7babe0825e72d1b4705fd137621f5eb755e07f12"
+                "reference": "2896ca78594008b4015c95c2adc118c06098e3cb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/7babe0825e72d1b4705fd137621f5eb755e07f12",
-                "reference": "7babe0825e72d1b4705fd137621f5eb755e07f12",
+                "url": "https://api.github.com/repos/swoole/ide-helper/zipball/2896ca78594008b4015c95c2adc118c06098e3cb",
+                "reference": "2896ca78594008b4015c95c2adc118c06098e3cb",
                 "shasum": ""
             },
             "type": "library",
@@ -1996,10 +1996,10 @@
             "description": "IDE help files for Swoole.",
             "support": {
                 "issues": "https://github.com/swoole/ide-helper/issues",
-                "source": "https://github.com/swoole/ide-helper/tree/6.2.5"
+                "source": "https://github.com/swoole/ide-helper/tree/6.3.0"
             },
-            "time": "2026-11-07T03:27:41+00:00",
-            "published-time": "2026-11-07T03:31:14+00:00"
+            "time": "2026-12-04T02:18:24+00:00",
+            "published-time": "2026-12-04T02:24:37+00:00"
         },
         {
             "name": "theseer/tokenizer",
