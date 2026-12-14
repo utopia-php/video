@@ -2,7 +2,7 @@
 ARG FFMPEG_VERSION=9.1
 ARG PHP_VERSION=8.2
 # renovate: datasource=github-tags depName=swoole/swoole-src
-ARG SWOOLE_VERSION=v6.3.0
+ARG SWOOLE_VERSION=v6.3.1
 
 FROM php:${PHP_VERSION}-cli-alpine AS ffmpeg
 
